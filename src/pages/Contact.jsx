@@ -2,18 +2,32 @@ import { useState } from 'react'
 import Banner from '../components/Banner.jsx'
 import { services, images, CONTACT } from '../data.js'
 
+const enc = encodeURIComponent
+const isMobile = () => /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)
+
+function buildMessage(d) {
+  const subject = `Website enquiry from ${d.name}`
+  const body = `Name: ${d.name}\nEmail: ${d.email}\nPhone: ${d.phone || 'Not provided'}\nService: ${d.service || 'Not selected'}\n\nMessage:\n${d.message}`
+  return {
+    mailto: `mailto:${CONTACT.email}?subject=${enc(subject)}&body=${enc(body)}`,
+    gmail: `https://mail.google.com/mail/?view=cm&fs=1&to=${enc(CONTACT.email)}&su=${enc(subject)}&body=${enc(body)}`,
+  }
+}
+
 export default function Contact() {
-  const [status, setStatus] = useState('idle')
-  const submit = async (e) => {
+  const [links, setLinks] = useState(null)
+
+  // On click: open the email with every detail already filled in.
+  // Desktop opens Gmail compose in a new tab; phones open the default email app.
+  const submit = (e) => {
     e.preventDefault()
     const data = Object.fromEntries(new FormData(e.target))
-    setStatus('sending')
-    try {
-      const res = await fetch('/', { method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, body: new URLSearchParams({ 'form-name': 'contact', ...data }).toString() })
-      if (!res.ok) throw new Error()
-      setStatus('done'); e.target.reset()
-    } catch { setStatus('error') }
+    const l = buildMessage(data)
+    setLinks(l)
+    if (isMobile()) window.location.href = l.mailto
+    else window.open(l.gmail, '_blank', 'noopener')
   }
+
   return (
     <>
       <Banner title="Contact Us" image={images.eco} />
@@ -28,6 +42,7 @@ export default function Contact() {
           </dl>
           <a className="btn" href={`https://wa.me/${CONTACT.whatsapp}`} target="_blank" rel="noreferrer">Chat on WhatsApp</a>
         </div>
+
         <form className="form" onSubmit={submit} data-reveal style={{ '--d': '.15s' }}>
           <label>Name<input name="name" required /></label>
           <label>Email<input name="email" type="email" required /></label>
@@ -41,9 +56,13 @@ export default function Contact() {
             </select>
           </label>
           <label>Message<textarea name="message" rows="5" required /></label>
-          <button className="btn" disabled={status === 'sending'}>{status === 'sending' ? 'Sending...' : 'Send message'}</button>
-          {status === 'done' && <p className="ok">Thanks, your message has been sent.</p>}
-          {status === 'error' && <p className="err">Could not send. Please email us at {CONTACT.email}.</p>}
+          <button className="btn">Send via email</button>
+          {links && (
+            <p className="ok">
+              Your email is ready with all details filled in. Just press Send there.
+              Didn&rsquo;t open? <a href={links.gmail} target="_blank" rel="noreferrer">Open Gmail</a> or <a href={links.mailto}>use your email app</a>.
+            </p>
+          )}
         </form>
       </section>
     </>
